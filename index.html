@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <title>今天吃啥？</title>
+  <style>
+    :root{
+      --bg:#0f172a;
+      --card:#111827;
+      --text:#e5e7eb;
+      --muted:#94a3b8;
+      --accent:#22d3ee;
+      --accent-2:#a78bfa;
+      --radius:18px;
+    }
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html,body{height:100%;}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      background: radial-gradient(1200px 600px at 50% -10%, #1f2937 0%, var(--bg) 60%);
+      color:var(--text);
+      display:flex;align-items:center;justify-content:center;
+    }
+    .app{width: min(680px, 100%); padding: clamp(16px, 3vw, 28px);}
+    h1{
+      margin:12px 0 22px; text-align:center; font-weight:800; letter-spacing:1px;
+      font-size: clamp(28px, 6vw, 44px);
+    }
+    .subtitle{ text-align:center; color:var(--muted); font-size:clamp(12px,3.3vw,14px); margin-bottom:14px; }
+    .choices{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .choice{
+      position:relative; isolation:isolate; cursor:pointer;
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, #0b1220, var(--card));
+      padding: 24px 6px; text-align:center; font-size: clamp(22px, 5.8vw, 32px);
+      font-weight: 700; border: 1px solid rgba(148,163,184,.16);
+      box-shadow: 0 6px 18px rgba(2,6,23,.35);
+      transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+      user-select:none;
+    }
+    .choice:active{ transform: scale(.98); }
+    .choice .glow{
+      position:absolute; inset:-2px; border-radius:inherit; z-index:-1; opacity:0;
+      background: radial-gradient(120px 50px at 50% 0%, rgba(34,211,238,.55), transparent 70%);
+      filter: blur(18px); transition: opacity .2s ease;
+    }
+    .choice.active{ border-color: rgba(34,211,238,.65); box-shadow: 0 10px 28px rgba(34,211,238,.18); }
+    .choice.active .glow{ opacity:.8; }
+    .choice.selected{
+      border-color: transparent; background: linear-gradient(180deg, rgba(34,211,238,.15), rgba(167,139,250,.18));
+      box-shadow: 0 10px 35px rgba(167,139,250,.25), 0 0 0 3px rgba(34,211,238,.35) inset;
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    @keyframes pulse{ 0%,100%{ transform: translateZ(0) scale(1);} 50%{ transform: translateZ(0) scale(1.03);} }
+    .actions{ display:flex; gap:10px; justify-content:center; margin-top:16px; }
+    button{
+      appearance:none; border:none; cursor:pointer; color:var(--text); font-weight:700;
+      background: linear-gradient(180deg, #0ea5e9, #7c3aed);
+      padding:12px 18px; border-radius: 999px; box-shadow: 0 8px 20px rgba(124,58,237,.35);
+      font-size:16px; letter-spacing:.3px;
+    }
+    button.secondary{ background: #1f2937; border:1px solid rgba(148,163,184,.2); box-shadow:none; color:#cbd5e1; }
+    .hint{ text-align:center; color:var(--muted); margin-top:10px; font-size:12px; }
+    .footer{ text-align:center; color:#64748b; font-size:12px; margin-top:8px; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>今天吃啥？</h1>
+    <div class="subtitle">打开后会自动在两个选项之间“跳动”，最后随机停在一个上面 ✨</div>
+    <section class="choices" id="choices">
+      <div class="choice" data-name="米饭" id="rice" aria-label="米饭">米饭<div class="glow"></div></div>
+      <div class="choice" data-name="面汤" id="noodle" aria-label="面汤">面汤<div class="glow"></div></div>
+    </section>
+    <div class="actions">
+      <button id="rerun">再来一次</button>
+      <button id="toggle" class="secondary">暂停/继续</button>
+    </div>
+    <div class="hint">小技巧：点任意选项也可以重新随机一次</div>
+    <div class="footer">© 今天吃啥？</div>
+  </main>
+  <script>
+    const items = Array.from(document.querySelectorAll('.choice'));
+    const rerunBtn = document.getElementById('rerun');
+    const toggleBtn = document.getElementById('toggle');
+    let timer = null;
+    let running = false;
+    function clearStates(){ items.forEach(el=> el.classList.remove('active','selected')); }
+    function startRoulette({duration=1800, minSwitch=10}={}){
+      stopRoulette(false);
+      clearStates();
+      running = true;
+      let idx = 0, switches = 0;
+      const speeds = [110,110,120,130,140,160,180,210,250,300];
+      let step = 0;
+      function tick(){
+        clearStates();
+        items[idx % items.length].classList.add('active');
+        idx++; switches++;
+        const delay = speeds[Math.min(step, speeds.length-1)];
+        step += (switches % 2 === 0) ? 1 : 0;
+        timer = setTimeout(tick, delay);
+      }
+      tick();
+      setTimeout(()=>{
+        stopRoulette(false);
+        if (switches < minSwitch){ idx += (minSwitch - switches); }
+        const winner = Math.random() < 0.5 ? 0 : 1;
+        clearStates();
+        items[winner].classList.add('selected');
+        running = false;
+      }, duration);
+    }
+    function stopRoulette(clear=true){
+      if (timer){ clearTimeout(timer); timer=null; }
+      running = false;
+      if (clear) clearStates();
+    }
+    rerunBtn.addEventListener('click', ()=> startRoulette({}));
+    toggleBtn.addEventListener('click', ()=>{
+      if (running){ stopRoulette(false); toggleBtn.textContent = '继续'; }
+      else { startRoulette({}); toggleBtn.textContent = '暂停/继续'; }
+    });
+    items.forEach(el=> el.addEventListener('click', ()=> startRoulette({})));
+    window.addEventListener('DOMContentLoaded', ()=> startRoulette({ duration: 1800 }));
+  </script>
+</body>
+</html>
